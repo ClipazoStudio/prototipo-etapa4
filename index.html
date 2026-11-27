@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototipo – Control institucional de puntos críticos (Puerto Colombia)</title>
+<style>
+:root{--bg:#f4f6f5;--card:#fff;--ink:#1d2a2a;--mut:#5b6b6a;--line:#dfe5e3;--pri:#0f5c5a;--pri2:#e6f1f0;--ok:#1f7a3a;--okbg:#e5f4e9;--bad:#b42318;--badbg:#fdecea;--warn:#a15c00;--warnbg:#fff4e0;--alta:#b42318;--media:#c27c0e;--baja:#2f6f9f}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:14px}
+header{background:var(--pri);color:#fff;padding:18px 28px}header h1{margin:0;font-size:20px}header p{margin:4px 0 0;opacity:.85;font-size:12.5px}
+main{max-width:1180px;margin:0 auto;padding:18px}
+.aviso{background:var(--pri2);border-left:4px solid var(--pri);padding:10px 14px;border-radius:6px;font-size:12.5px;margin-bottom:14px}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}nav button{border:1px solid var(--line);background:#fff;padding:8px 13px;border-radius:7px;cursor:pointer;font-size:13px;color:var(--ink)}
+nav button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 10px}.card h3{font-size:13.5px;margin:14px 0 8px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}.kpi .l{font-size:11.5px;color:var(--mut)}.kpi .v{font-size:22px;font-weight:650;margin:4px 0}.kpi .m{font-size:11px;color:var(--mut)}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:20px;font-weight:600}
+.b-ok{background:var(--okbg);color:var(--ok)}.b-bad{background:var(--badbg);color:var(--bad)}.b-warn{background:var(--warnbg);color:var(--warn)}.b-n{background:#eef1f0;color:var(--mut)}
+.p-Alta{color:var(--alta);font-weight:600}.p-Media{color:var(--media);font-weight:600}.p-Baja{color:var(--baja);font-weight:600}
+table{border-collapse:collapse;width:100%;font-size:12.5px}th,td{border-bottom:1px solid var(--line);padding:6px 7px;text-align:left;vertical-align:top}th{background:#f7f9f8;font-weight:600;color:#33403f}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;align-items:end}
+label{font-size:11.5px;color:var(--mut);display:block;margin-bottom:3px}input,select{width:100%;padding:7px 8px;border:1px solid var(--line);border-radius:6px;font-size:13px}
+.btn{background:var(--pri);color:#fff;border:0;padding:9px 14px;border-radius:7px;cursor:pointer;font-size:13px}.btn.sec{background:#fff;color:var(--pri);border:1px solid var(--pri)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.mut{color:var(--mut);font-size:12px}
+.scroll{max-height:460px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:900px){.grid2{grid-template-columns:1fr}}
+svg text{font-family:inherit}.hide{display:none}
+code{background:#f1f4f3;padding:1px 5px;border-radius:4px;font-size:12px}
+footer{text-align:center;font-size:11.5px;color:var(--mut);padding:18px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Módulo de control institucional · Gestión de casos, SLA y escalamiento</h1>
+  <p>Puntos críticos de residuos sólidos · Puerto Colombia, Atlántico · Proyecto de Ingeniería I (UNAD) · Etapa 4 · Prototipo digital de bajo nivel · Marco José Tovar Bermúdez</p>
+</header>
+<main>
+  <div class="aviso"><b>Entorno académico de simulación.</b> Los reportes, coordenadas, cuadrillas y tiempos son sintéticos y se generan con una semilla fija, de modo que cualquier ejecución con los mismos parámetros produce los mismos resultados. No representa registros del municipio ni compromisos de ninguna entidad.</div>
+  <nav id="tabs">
+    <button data-t="panel" class="on">Panel de control</button>
+    <button data-t="bandeja">Bandeja de casos</button>
+    <button data-t="exp">Experimentos y KPI</button>
+    <button data-t="front">Pruebas de frontera</button>
+    <button data-t="graf">Gráficos</button>
+    <button data-t="arq">Arquitectura y fórmulas</button>
+  </nav>
+
+  <!-- PANEL -->
+  <section id="panel">
+    <div class="card">
+      <h2>Parámetros de la simulación</h2>
+      <div class="form">
+        <div><label>Reportes ciudadanos por día (λ)</label><input id="pRep" type="number" value="40" min="1" max="150"></div>
+        <div><label>Días con pico (ej. 5,6,7)</label><input id="pPico" value=""></div>
+        <div><label>Reportes por día en pico</label><input id="pPicoRep" type="number" value="120"></div>
+        <div><label>Cuadrillas base</label><input id="pCu" type="number" value="3" min="1" max="8"></div>
+        <div><label>Regla de refuerzo automático</label><select id="pRef"><option value="0">Desactivada</option><option value="1">Activa</option></select></div>
+        <div><label>Cuadrillas de refuerzo</label><input id="pRefN" type="number" value="1" min="1" max="4"></div>
+        <div><label>Horizonte (días)</label><input id="pDias" type="number" value="14" min="3" max="30"></div>
+        <div><label>Semilla</label><input id="pSem" type="number" value="2026"></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn" id="run">Ejecutar simulación</button>
+        <button class="btn sec" data-preset="E1">E1 promedio</button>
+        <button class="btn sec" data-preset="E2">E2 pico</button>
+        <button class="btn sec" data-preset="E3">E3 capacidad reducida</button>
+        <button class="btn sec" data-preset="E5">E5 pico + refuerzo</button>
+        <span class="mut" id="tiempo"></span>
+      </div>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="grid2">
+      <div class="card"><h2>Casos abiertos a lo largo del horizonte</h2><div id="gSerie"></div></div>
+      <div class="card"><h2>Nivel máximo de escalamiento alcanzado</h2><div id="gEsc"></div>
+        <p class="mut">N0 en plazo · N1 alerta al supervisor del operador (≥ 36 h) · N2 vencido, se notifica a la Secretaría/Alcaldía (&gt; 48 h) · N3 comité PGIRS / autoridad ambiental (≥ 72 h)</p></div>
+    </div>
+  </section>
+
+  <!-- BANDEJA -->
+  <section id="bandeja" class="hide">
+    <div class="card">
+      <h2>Bandeja de casos (estado al final del horizonte)</h2>
+      <div class="row" style="margin-bottom:10px">
+        <select id="fEst" style="width:auto"><option value="">Todos los estados</option><option>Cerrado</option><option>Abierto</option></select>
+        <select id="fPri" style="width:auto"><option value="">Todas las prioridades</option><option>Alta</option><option>Media</option><option>Baja</option></select>
+        <select id="fNiv" style="width:auto"><option value="">Todos los niveles</option><option value="0">N0</option><option value="1">N1</option><option value="2">N2</option><option value="3">N3</option></select>
+        <button class="btn sec" id="csvCasos">Exportar casos (CSV)</button>
+        <span class="mut" id="cuenta"></span>
+      </div>
+      <div class="scroll"><table id="tCasos"></table></div>
+    </div>
+  </section>
+
+  <!-- EXPERIMENTOS -->
+  <section id="exp" class="hide">
+    <div class="card">
+      <h2>Matriz de escenarios experimentales (E1–E5)</h2>
+      <p class="mut">Cada escenario se compara con el modelo conceptual de la Etapa 3 (balance determinista de flujo: capacidad C = n·h/t̄s) y con las metas del diseño unificado.</p>
+      <div class="row"><button class="btn" id="runMatriz">Ejecutar matriz</button><button class="btn sec" id="csvMatriz">Exportar matriz (CSV)</button></div>
+      <div id="matriz" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>Repetibilidad (10 semillas por escenario)</h2>
+      <div class="row"><button class="btn" id="runRep">Ejecutar repeticiones</button></div>
+      <div id="rep" style="margin-top:12px"></div>
+    </div>
+    <div class="card">
+      <h2>Barrido de carga: utilización ρ frente a cumplimiento del SLA</h2>
+      <p class="mut">2 a 5 cuadrillas × 20 a 80 reportes/día × 3 semillas (156 ejecuciones).</p>
+      <div class="row"><button class="btn" id="runBar">Ejecutar barrido</button><button class="btn sec" id="csvBar">Exportar barrido (CSV)</button></div>
+      <div id="gBar" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <!-- FRONTERA -->
+  <section id="front" class="hide">
+    <div class="card">
+      <h2>Pruebas de condiciones límite</h2>
+      <p class="mut">Verifican las reglas en los valores exactos de los umbrales (IP = 3,5 y 2,5; edad = 36, 48 y 72 h) y el rechazo de cierres sin evidencia. Se ejecutan al abrir la página.</p>
+      <div id="tFront"></div>
+    </div>
+  </section>
+
+  <!-- GRAFICOS -->
+  <section id="graf" class="hide">
+    <div class="card"><h2>Dispersión: índice de prioridad (IP) frente a horas de atención</h2><div id="gDisp"></div>
+      <p class="mut">Cada punto es un caso cerrado de la simulación actual. Si la cola prioriza bien, los casos de IP alto deben concentrarse en tiempos bajos.</p></div>
+  </section>
+
+  <!-- ARQUITECTURA -->
+  <section id="arq" class="hide">
+    <div class="card"><h2>Ubicación del módulo en la arquitectura unificada (Etapa 3)</h2><div id="diag"></div></div>
+    <div class="card">
+      <h2>Variables, unidades y rangos</h2>
+      <table>
+        <tr><th>Variable</th><th>Símbolo</th><th>Unidad</th><th>Rango / valor</th><th>Origen</th></tr>
+        <tr><td>Volumen estimado del punto</td><td>V</td><td>escala</td><td>1 – 5 (entero)</td><td>Formulario de reporte</td></tr>
+        <tr><td>Cercanía a cuerpo de agua o playa</td><td>P</td><td>escala</td><td>1 – 5 (entero)</td><td>Formulario de reporte</td></tr>
+        <tr><td>Reincidencia del punto</td><td>R</td><td>escala</td><td>1 – 5 (entero)</td><td>Historial del punto</td></tr>
+        <tr><td>Índice de prioridad</td><td>IP</td><td>adimensional</td><td>1,0 – 5,0</td><td>IP = 0,40V + 0,30P + 0,30R</td></tr>
+        <tr><td>Demanda de reportes</td><td>λ</td><td>reportes/día</td><td>40 promedio · 120 pico</td><td>Diseño unificado Etapa 3</td></tr>
+        <tr><td>Cuadrillas operativas</td><td>n</td><td>equipos</td><td>2 – 5 (base 3)</td><td>Supuesto del prototipo</td></tr>
+        <tr><td>Jornada operativa</td><td>h</td><td>h/día</td><td>10 (07:00 – 17:00)</td><td>Supuesto del prototipo</td></tr>
+        <tr><td>Tiempo de servicio por caso</td><td>ts</td><td>h</td><td>Triangular (0,4; 0,6; 1,2), media 0,733</td><td>Supuesto del prototipo</td></tr>
+        <tr><td>Plazo de atención (SLA)</td><td>SLA</td><td>h</td><td>48</td><td>Diseño unificado Etapa 3</td></tr>
+        <tr><td>Umbrales de escalamiento</td><td>N1/N2/N3</td><td>h</td><td>36 / &gt;48 / 72</td><td>Capa de control (aporte Etapa 3)</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h2>Indicadores (KPI): fórmula, unidad y meta</h2>
+      <table>
+        <tr><th>KPI</th><th>Fórmula</th><th>Unidad</th><th>Meta</th></tr>
+        <tr><td>Cumplimiento del SLA</td><td>casos cerrados en ≤ 48 h ÷ (casos cerrados + abiertos con edad &gt; 48 h) × 100</td><td>%</td><td>≥ 80 %</td></tr>
+        <tr><td>Tiempo medio de atención, prioridad alta</td><td>Σ(t<sub>cierre</sub> − t<sub>registro</sub>) ÷ casos alta cerrados</td><td>h</td><td>≤ 24 h</td></tr>
+        <tr><td>Tasa de vencimiento (N2+N3)</td><td>casos que superan 48 h ÷ casos válidos × 100</td><td>%</td><td>≤ 20 %</td></tr>
+        <tr><td>Utilización de capacidad</td><td>ρ = demanda diaria de casos ÷ (n·h ÷ t̄s)</td><td>adimensional</td><td>&lt; 0,90</td></tr>
+        <tr><td>Cierres con evidencia</td><td>cierres aceptados con evidencia ÷ cierres aceptados × 100</td><td>%</td><td>100 % (regla de bloqueo)</td></tr>
+      </table>
+    </div>
+  </section>
+</main>
+<footer>UNAD · Proyecto de Ingeniería I (202337120) · Etapa 4 · Prototipo académico sin conexión con entidades públicas</footer>
+
+<script>
+/* Motor del Módulo de Control Institucional (casos, SLA y escalamiento)
+   Proyecto de Ingeniería I – UNAD – Etapa 4 – Marco José Tovar Bermúdez
+   Funciones puras y deterministas (generador pseudoaleatorio con semilla). */
+(function (global) {
+  'use strict';
+
+  // ---------- Generador pseudoaleatorio reproducible (mulberry32) ----------
+  function rng(seed) {
+    let a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  function poisson(r, lambda) { // Knuth (lambda <= ~150)
+    const L = Math.exp(-lambda); let k = 0, p = 1;
+    do { k++; p *= r(); } while (p > L);
+    return k - 1;
+  }
+  function triangular(r, a, c, b) {
+    const u = r(), f = (c - a) / (b - a);
+    return u < f ? a + Math.sqrt(u * (b - a) * (c - a)) : b - Math.sqrt((1 - u) * (b - a) * (b - c));
+  }
+  function pickWeighted(r, weights) {
+    const s = weights.reduce((x, y) => x + y, 0); let u = r() * s;
+    for (let i = 0; i < weights.length; i++) { u -= weights[i]; if (u < 0) return i; }
+    return weights.length - 1;
+  }
+
+  // ---------- Parámetros por defecto (diseño unificado Etapa 3 + capa de control) ----------
+  const DEFAULTS = {
+    semilla: 2026,
+    dias: 14,                 // horizonte de simulación (días)
+    reportesDia: 40,          // demanda promedio (Etapa 3)
+    picoReportes: 120,        // demanda máxima (Etapa 3)
+    diasPico: [],             // días (1..n) con demanda pico
+    tasaInvalidos: 0.05,      // 95 % de validación (hipótesis Etapa 3)
+    tasaDuplicados: 0.05,     // agrupados dentro de 50 m / 24 h
+    cuadrillas: 3,            // equipos de respuesta del operador de aseo
+    turnoInicio: 7, turnoFin: 17, // jornada operativa (h)
+    servicio: { min: 0.4, moda: 0.6, max: 1.2 }, // h por caso (desplazamiento + limpieza)
+    probSinEvidencia: 0.03,   // cierres enviados sin foto/texto (se rechazan)
+    sla: 48, umbralN1: 36, umbralN3: 72, metaAlta: 24, // horas
+    refuerzo: { activo: false, umbralCasos: 10, edadMin: 24, cuadrillasExtra: 1 },
+    paso: 0.05                // resolución temporal (h) = 3 min
+  };
+
+  // ---------- Reglas de negocio ----------
+  function validarReporte(rep) {
+    const ok = v => Number.isInteger(v) && v >= 1 && v <= 5;
+    return ok(rep.V) && ok(rep.P) && ok(rep.R);
+  }
+  // IP = 0,40V + 0,30P + 0,30R  -> aritmética entera para evitar error de coma flotante
+  function indicePrioridad(V, P, R) { return (4 * V + 3 * P + 3 * R) / 10; }
+  function clasificar(ip) { return ip >= 3.5 ? 'Alta' : ip >= 2.5 ? 'Media' : 'Baja'; }
+  function nivelEscalamiento(edadH, p) {
+    p = p || DEFAULTS;
+    if (edadH >= p.umbralN3) return 3;     // N3: comité PGIRS / CRA
+    if (edadH > p.sla) return 2;           // N2: vencido -> Secretaría / Alcaldía
+    if (edadH >= p.umbralN1) return 1;     // N1: alerta preventiva al supervisor
+    return 0;
+  }
+  function cumpleSLA(horasAtencion, p) { return horasAtencion <= (p || DEFAULTS).sla; }
+  function aceptarCierre(evidencia) { return !!(evidencia && (evidencia.foto || (evidencia.texto && evidencia.texto.trim().length >= 10))); }
+  const RANGO = { Alta: 3, Media: 2, Baja: 1 };
+  // Orden de la cola: primero los casos en alerta (N1+), luego prioridad, IP y antigüedad
+  function compararCola(a, b, t, p) {
+    const ea = (t - a.tReg) >= p.umbralN1 ? 1 : 0, eb = (t - b.tReg) >= p.umbralN1 ? 1 : 0;
+    if (ea !== eb) return eb - ea;
+    if (RANGO[a.prioridad] !== RANGO[b.prioridad]) return RANGO[b.prioridad] - RANGO[a.prioridad];
+    if (a.ip !== b.ip) return b.ip - a.ip;
+    return a.tReg - b.tReg;
+  }
+
+  // ---------- Generación de reportes sintéticos ----------
+  const PESO_HORA = [1,1,1,1,1,2,4,6,7,7,6,6,6,6,6,6,6,6,5,4,3,2,1,1];
+  function generarReportes(p, r) {
+    const reps = []; let id = 0;
+    for (let d = 0; d < p.dias; d++) {
+      const lambda = p.diasPico.indexOf(d + 1) >= 0 ? p.picoReportes : p.reportesDia;
+      const n = poisson(r, lambda);
+      for (let i = 0; i < n; i++) {
+        const h = pickWeighted(r, PESO_HORA);
+        const t = d * 24 + h + r();
+        const V = 1 + pickWeighted(r, [1, 2, 3, 3, 2]);
+        const P = 1 + pickWeighted(r, [2, 2, 2, 2, 2]);
+        const R = 1 + pickWeighted(r, [2, 3, 3, 2, 1]);
+        const invalido = r() < p.tasaInvalidos;
+        const duplicado = !invalido && r() < p.tasaDuplicados;
+        reps.push({ id: ++id, t, V: invalido ? 0 : V, P, R, duplicado });
+      }
+    }
+    return reps.sort((a, b) => a.t - b.t);
+  }
+
+  // ---------- Simulación de la capa de control ----------
+  function simular(opciones) {
+    const p = Object.assign({}, DEFAULTS, opciones || {});
+    p.refuerzo = Object.assign({}, DEFAULTS.refuerzo, (opciones || {}).refuerzo || {});
+    p.servicio = Object.assign({}, DEFAULTS.servicio, (opciones || {}).servicio || {});
+    const r = rng(p.semilla);
+    const t0 = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const reportes = generarReportes(p, r);
+    const casos = []; let invalidos = 0, duplicados = 0;
+    reportes.forEach(rep => {
+      if (!validarReporte(rep)) { invalidos++; return; }
+      if (rep.duplicado) { duplicados++; return; }
+      const ip = indicePrioridad(rep.V, rep.P, rep.R);
+      casos.push({ id: 'PC-' + String(casos.length + 1).padStart(4, '0'), tReg: rep.t, V: rep.V, P: rep.P, R: rep.R,
+        ip, prioridad: clasificar(ip), tCierre: null, rechazos: 0, cuadrilla: null });
+    });
+    const H = p.dias * 24, paso = p.paso;
+    const cola = []; let idx = 0;
+    const base = p.cuadrillas;
+    let crews = Array.from({ length: base }, (_, i) => ({ id: i + 1, libre: 0, caso: null, extra: false }));
+    const serie = []; let activaciones = 0, diasRefuerzo = 0, rechazosTot = 0;
+    for (let s = 0; s <= Math.round(H / paso); s++) {
+      const t = +(s * paso).toFixed(4);
+      const hora = t % 24;
+      while (idx < casos.length && casos[idx].tReg <= t) cola.push(casos[idx++]);
+      // finalización de servicios
+      crews.forEach(c => {
+        if (c.caso && c.libre <= t + 1e-9) {
+          const caso = c.caso; c.caso = null;
+          const evid = r() < p.probSinEvidencia ? null : { foto: true };
+          if (aceptarCierre(evid)) { caso.tCierre = c.libre; caso.cuadrilla = c.id; }
+          else { caso.rechazos++; rechazosTot++; cola.push(caso); }
+        }
+      });
+      // regla automática de refuerzo (se evalúa al inicio de cada turno)
+      if (Math.abs(hora - p.turnoInicio) < 1e-6) {
+        crews = crews.filter(c => !c.extra || c.caso);
+        if (p.refuerzo.activo) {
+          const envejecidos = cola.filter(c => t - c.tReg >= p.refuerzo.edadMin).length;
+          if (cola.length >= p.refuerzo.umbralCasos && envejecidos > 0) {
+            for (let k = 0; k < p.refuerzo.cuadrillasExtra; k++) crews.push({ id: 100 + k, libre: t, caso: null, extra: true });
+            activaciones++; diasRefuerzo++;
+          }
+        }
+      }
+      // asignación
+      const enTurno = hora >= p.turnoInicio && hora < p.turnoFin - 0.25;
+      if (enTurno && cola.length) {
+        crews.forEach(c => {
+          if (!c.caso && c.libre <= t + 1e-9 && cola.length) {
+            cola.sort((a, b) => compararCola(a, b, t, p));
+            const caso = cola.shift();
+            c.caso = caso; c.libre = t + triangular(r, p.servicio.min, p.servicio.moda, p.servicio.max);
+          }
+        });
+      }
+      if (Math.abs(t - Math.round(t)) < 1e-6) {
+        const abiertos = cola.length + crews.filter(c => c.caso).length;
+        serie.push({ t: Math.round(t), abiertos, vencidos: cola.filter(c => t - c.tReg > p.sla).length, cuadrillas: crews.length });
+      }
+    }
+    const tFin = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    return Object.assign(calcularKPI(casos, p, H), { parametros: p, casos, serie, reportes: reportes.length, invalidos, duplicados,
+      activacionesRefuerzo: activaciones, rechazosCierre: rechazosTot, msComputo: +(tFin - t0).toFixed(1) });
+  }
+
+  // ---------- KPI ----------
+  function percentil(arr, q) {
+    if (!arr.length) return null; const a = arr.slice().sort((x, y) => x - y);
+    const pos = (a.length - 1) * q, lo = Math.floor(pos), hi = Math.ceil(pos);
+    return a[lo] + (a[hi] - a[lo]) * (pos - lo);
+  }
+  function calcularKPI(casos, p, H) {
+    const cerrados = casos.filter(c => c.tCierre !== null);
+    const t = c => c.tCierre - c.tReg;
+    const abiertos = casos.filter(c => c.tCierre === null);
+    const abiertosVencidos = abiertos.filter(c => H - c.tReg > p.sla);
+    const evaluables = cerrados.length + abiertosVencidos.length; // casos con resultado de SLA definido
+    const enSLA = cerrados.filter(c => cumpleSLA(t(c), p)).length;
+    const alta = cerrados.filter(c => c.prioridad === 'Alta');
+    const tiempos = cerrados.map(t);
+    const nivelMax = c => nivelEscalamiento((c.tCierre !== null ? c.tCierre : H) - c.tReg, p);
+    const esc = [0, 0, 0, 0]; casos.forEach(c => esc[nivelMax(c)]++);
+    const capDia = p.cuadrillas * (p.turnoFin - p.turnoInicio) / ((p.servicio.min + p.servicio.moda + p.servicio.max) / 3);
+    const r2 = x => x === null ? null : Math.round(x * 100) / 100;
+    return {
+      casosValidos: casos.length, cerrados: cerrados.length, abiertosFinal: abiertos.length,
+      kpiSLA: evaluables ? r2(100 * enSLA / evaluables) : null,             // meta >= 80 %
+      tMedio: r2(tiempos.reduce((a, b) => a + b, 0) / (tiempos.length || 1)),
+      tP80: r2(percentil(tiempos, 0.8)),
+      tMedioAlta: r2(alta.map(t).reduce((a, b) => a + b, 0) / (alta.length || 1)), // meta <= 24 h
+      tMax: r2(tiempos.length ? Math.max.apply(null, tiempos) : null),
+      escalamiento: { N0: esc[0], N1: esc[1], N2: esc[2], N3: esc[3] },
+      tasaEscN2: r2(100 * (esc[2] + esc[3]) / (casos.length || 1)),
+      capacidadDia: r2(capDia), demandaDia: r2(casos.length / p.dias),
+      rho: r2((casos.length / p.dias) / capDia)
+    };
+  }
+
+  // ---------- Pruebas unitarias de frontera ----------
+  function pruebasFrontera() {
+    const p = DEFAULTS, out = [];
+    const T = (id, desc, entrada, esperado, obtenido) => out.push({ id, desc, entrada, esperado: String(esperado), obtenido: String(obtenido), ok: String(esperado) === String(obtenido) });
+    T('F01', 'IP en el umbral de prioridad alta', 'V=5, P=3, R=2', 'IP=3.5 → Alta', 'IP=' + indicePrioridad(5,3,2) + ' → ' + clasificar(indicePrioridad(5,3,2)));
+    T('F02', 'IP en el umbral de prioridad media', 'V=1, P=3, R=4', 'IP=2.5 → Media', 'IP=' + indicePrioridad(1,3,4) + ' → ' + clasificar(indicePrioridad(1,3,4)));
+    T('F03', 'IP justo debajo de media', 'V=3, P=2, R=2', 'IP=2.4 → Baja', 'IP=' + indicePrioridad(3,2,2) + ' → ' + clasificar(indicePrioridad(3,2,2)));
+    let difs = 0; for (let V=1;V<=5;V++) for (let P=1;P<=5;P++) for (let R=1;R<=5;R++) { if (clasificar(indicePrioridad(V,P,R)) !== clasificar(Math.round((0.4*V+0.3*P+0.3*R)*100)/100)) difs++; }
+    T('F04', 'Barrido exhaustivo de 125 combinaciones V,P,R', '1..5 × 1..5 × 1..5', '0 clasificaciones distintas', difs + ' clasificaciones distintas');
+    T('F05', 'Cierre exactamente en el SLA', 'tiempo = 48,00 h', 'Cumple', cumpleSLA(48) ? 'Cumple' : 'Incumple');
+    T('F06', 'Cierre 1 minuto después del SLA', 'tiempo = 48,02 h', 'Incumple', cumpleSLA(48 + 1/60) ? 'Cumple' : 'Incumple');
+    T('F07', 'Edad justo antes de alerta', 'edad = 35,98 h', 'N0', 'N' + nivelEscalamiento(35.98));
+    T('F08', 'Edad exactamente en alerta preventiva', 'edad = 36,00 h', 'N1', 'N' + nivelEscalamiento(36));
+    T('F09', 'Edad exactamente en el SLA (aún no vencido)', 'edad = 48,00 h', 'N1', 'N' + nivelEscalamiento(48));
+    T('F10', 'Edad en umbral de comité', 'edad = 72,00 h', 'N3', 'N' + nivelEscalamiento(72));
+    T('F11', 'Cierre sin evidencia', 'evidencia = vacía', 'Rechazado', aceptarCierre(null) ? 'Aceptado' : 'Rechazado');
+    T('F12', 'Cierre con texto insuficiente', 'texto = "listo"', 'Rechazado', aceptarCierre({ texto: 'listo' }) ? 'Aceptado' : 'Rechazado');
+    T('F13', 'Variable fuera de rango', 'V=6, P=3, R=3', 'Reporte inválido', validarReporte({V:6,P:3,R:3}) ? 'Reporte válido' : 'Reporte inválido');
+    const a = { tReg: 10, prioridad: 'Alta', ip: 3.8 }, b = { tReg: 0, prioridad: 'Baja', ip: 1.6 };
+    T('F14', 'Orden: Alta reciente vs Baja antigua sin alerta (t=20 h)', 'Alta(10 h) vs Baja(0 h)', 'Alta primero', compararCola(a, b, 20, p) < 0 ? 'Alta primero' : 'Baja primero');
+    T('F15', 'Orden: Baja en alerta N1 vs Alta reciente (t=40 h)', 'Alta(30 h) vs Baja(0 h)', 'Baja primero', compararCola({ tReg: 30, prioridad: 'Alta', ip: 3.8 }, b, 40, p) < 0 ? 'Alta primero' : 'Baja primero');
+    return out;
+  }
+
+  // ---------- Modelo conceptual (balance determinista de flujo, Etapa 3) ----------
+  function modeloConceptual(p) {
+    p = Object.assign({}, DEFAULTS, p || {});
+    const factor = (1 - p.tasaInvalidos) * (1 - p.tasaDuplicados);
+    const D = p.reportesDia * factor, Dp = p.picoReportes * factor;
+    const C = p.cuadrillas * (p.turnoFin - p.turnoInicio) / ((p.servicio.min + p.servicio.moda + p.servicio.max) / 3);
+    const nP = p.diasPico.length;
+    // con regla de refuerzo: el primer día de pico opera con C; desde el día siguiente con C' = (n+extra)·h/t̄s
+    const Cr = p.refuerzo && p.refuerzo.activo ? (p.cuadrillas + p.refuerzo.cuadrillasExtra) * (p.turnoFin - p.turnoInicio) / ((p.servicio.min + p.servicio.moda + p.servicio.max) / 3) : C;
+    const acumPico = nP ? Math.max(0, Dp - C) + (nP - 1) * Math.max(0, Dp - Cr) : 0;
+    const backlogFinal = D > C ? (p.dias - nP) * (D - C) + acumPico : Math.max(0, acumPico - (p.dias - (p.diasPico[nP-1]||0)) * (Cr - D));
+    const diasDrenaje = nP && Cr > D ? acumPico / (Cr - D) : null;
+    return { demandaCasosDia: +D.toFixed(2), demandaPicoCasosDia: +Dp.toFixed(2), capacidadDia: +C.toFixed(2), capacidadRefuerzo: +Cr.toFixed(2), rho: +(D / C).toFixed(3),
+      backlogPico: +acumPico.toFixed(1), diasDrenaje: diasDrenaje === null ? null : +diasDrenaje.toFixed(2), backlogFinal: +Math.max(0, backlogFinal).toFixed(1),
+      slaEsperado: D <= C ? 100 : null };
+  }
+
+  const API = { DEFAULTS, simular, pruebasFrontera, modeloConceptual, indicePrioridad, clasificar, nivelEscalamiento, cumpleSLA, aceptarCierre, validarReporte };
+  if (typeof module !== 'undefined' && module.exports) module.exports = API; else global.MotorControl = API;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function(){
+const M = window.MotorControl;
+const $ = s => document.querySelector(s);
+const fmt = (x,d=1) => x===null||x===undefined||isNaN(x) ? '—' : Number(x).toLocaleString('es-CO',{minimumFractionDigits:d,maximumFractionDigits:d});
+let ultimo = null, matrizDatos = null, barridoDatos = null;
+
+// ---------- Tabs ----------
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#tabs button').forEach(x => x.classList.remove('on')); b.classList.add('on');
+  ['panel','bandeja','exp','front','graf','arq'].forEach(id => $('#'+id).classList.toggle('hide', id !== b.dataset.t));
+});
+
+// ---------- SVG helpers ----------
+function scatter(el, series, o){
+  const W=o.w||560,H=o.h||330,L=52,R=14,T=34,B=44, iw=W-L-R, ih=H-T-B;
+  const all=series.flatMap(s=>s.pts); const xs=all.map(p=>p.x), ys=all.map(p=>p.y);
+  const x0=o.xmin??Math.min(...xs), x1=o.xmax??Math.max(...xs), y0=o.ymin??0, y1=o.ymax??Math.max(...ys)*1.05;
+  const sx=x=>L+(x-x0)/(x1-x0||1)*iw, sy=y=>T+ih-(y-y0)/(y1-y0||1)*ih;
+  let g=`<svg viewBox="0 0 ${W} ${H}" width="100%" role="img">`;
+  for(let i=0;i<=5;i++){const yv=y0+(y1-y0)*i/5, yy=sy(yv); g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="#e8edeb"/><text x="${L-6}" y="${yy+4}" font-size="10.5" text-anchor="end" fill="#5b6b6a">${fmt(yv,o.yd??0)}</text>`;}
+  for(let i=0;i<=5;i++){const xv=x0+(x1-x0)*i/5, xx=sx(xv); g+=`<text x="${xx}" y="${H-B+16}" font-size="10.5" text-anchor="middle" fill="#5b6b6a">${fmt(xv,o.xd??1)}</text>`;}
+  (o.hlines||[]).forEach(h=>{const yy=sy(h.y); g+=`<line x1="${L}" x2="${W-R}" y1="${yy}" y2="${yy}" stroke="${h.c}" stroke-dasharray="5 4" stroke-width="1.4"/><text x="${W-R-4}" y="${yy-5}" font-size="10.5" text-anchor="end" fill="${h.c}">${h.t}</text>`;});
+  (o.vlines||[]).forEach(h=>{const xx=sx(h.x); g+=`<line y1="${T}" y2="${T+ih}" x1="${xx}" x2="${xx}" stroke="${h.c}" stroke-dasharray="5 4" stroke-width="1.4"/><text x="${xx+4}" y="${T+12}" font-size="10.5" fill="${h.c}">${h.t}</text>`;});
+  series.forEach(s=>{
+    if(s.line){g+=`<polyline fill="none" stroke="${s.c}" stroke-width="2" points="${s.pts.map(p=>sx(p.x)+','+sy(p.y)).join(' ')}"/>`;}
+    else s.pts.forEach(p=>{g+=`<circle cx="${sx(p.x)}" cy="${sy(p.y)}" r="${s.r||3}" fill="${s.c}" fill-opacity="${s.op||.6}"/>`;});
+  });
+  g+=`<line x1="${L}" x2="${L}" y1="${T}" y2="${T+ih}" stroke="#9aa8a6"/><line x1="${L}" x2="${W-R}" y1="${T+ih}" y2="${T+ih}" stroke="#9aa8a6"/>`;
+  g+=`<text x="${L+iw/2}" y="${H-6}" font-size="11.5" text-anchor="middle" fill="#33403f">${o.xl}</text><text transform="translate(13,${T+ih/2}) rotate(-90)" font-size="11.5" text-anchor="middle" fill="#33403f">${o.yl}</text>`;
+  let lx=L+8; series.forEach(s=>{ if(!s.name) return; g+=`<rect x="${lx}" y="${T-26}" width="10" height="10" fill="${s.c}" rx="2"/><text x="${lx+14}" y="${T-17}" font-size="11" fill="#33403f">${s.name}</text>`; lx+=s.name.length*6.2+30; });
+  el.innerHTML=g+'</svg>';
+}
+function barras(el, datos){
+  const W=520,H=230,L=40,B=34,T=12,iw=W-L-14,ih=H-T-B, mx=Math.max(...datos.map(d=>d.v),1), bw=iw/datos.length*0.6;
+  let g=`<svg viewBox="0 0 ${W} ${H}" width="100%">`;
+  datos.forEach((d,i)=>{const x=L+iw/datos.length*(i+0.2), h=d.v/mx*ih; g+=`<rect x="${x}" y="${T+ih-h}" width="${bw}" height="${h}" fill="${d.c}" rx="3"/><text x="${x+bw/2}" y="${T+ih-h-5}" font-size="12" text-anchor="middle" fill="#1d2a2a">${d.v}</text><text x="${x+bw/2}" y="${H-12}" font-size="11.5" text-anchor="middle" fill="#33403f">${d.l}</text>`;});
+  el.innerHTML=g+`<line x1="${L}" x2="${W-14}" y1="${T+ih}" y2="${T+ih}" stroke="#9aa8a6"/></svg>`;
+}
+function csv(nombre, filas){
+  const txt = filas.map(r=>r.map(c=>{const s=String(c??''); return /[",;\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s;}).join(',')).join('\n');
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob(['﻿'+txt],{type:'text/csv'})); a.download=nombre; a.click();
+}
+const est = (ok) => ok ? '<span class="badge b-ok">Cumple</span>' : '<span class="badge b-bad">No cumple</span>';
+
+// ---------- Panel ----------
+function leerParametros(){
+  const pico = $('#pPico').value.split(/[,; ]+/).map(Number).filter(n=>n>0);
+  return { reportesDia:+$('#pRep').value, diasPico:pico, picoReportes:+$('#pPicoRep').value, cuadrillas:+$('#pCu').value,
+    dias:+$('#pDias').value, semilla:+$('#pSem').value, refuerzo:{activo:$('#pRef').value==='1', cuadrillasExtra:+$('#pRefN').value} };
+}
+const PRESETS = { E1:{rep:40,pico:'',cu:3,ref:'0',refN:1}, E2:{rep:40,pico:'5,6,7',cu:3,ref:'0',refN:1}, E3:{rep:40,pico:'',cu:2,ref:'0',refN:1}, E5:{rep:40,pico:'5,6,7',cu:3,ref:'1',refN:2} };
+document.querySelectorAll('[data-preset]').forEach(b=>b.onclick=()=>{const p=PRESETS[b.dataset.preset]; $('#pRep').value=p.rep; $('#pPico').value=p.pico; $('#pCu').value=p.cu; $('#pRef').value=p.ref; $('#pRefN').value=p.refN; $('#pSem').value=2026; $('#pDias').value=14; ejecutar();});
+
+function ejecutar(){
+  ultimo = M.simular(leerParametros()); const k = ultimo;
+  $('#tiempo').textContent = `Simulados ${k.reportes} reportes y ${k.casosValidos} casos en ${fmt(k.msComputo,1)} ms`;
+  const card=(l,v,m,b)=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="m">${m} ${b||''}</div></div>`;
+  $('#kpis').innerHTML =
+    card('Cumplimiento del SLA (≤ 48 h)', fmt(k.kpiSLA,1)+' %', 'Meta ≥ 80 %', est(k.kpiSLA>=80)) +
+    card('Tiempo medio, prioridad alta', fmt(k.tMedioAlta,1)+' h', 'Meta ≤ 24 h', est(k.tMedioAlta<=24)) +
+    card('Tasa de vencimiento (N2+N3)', fmt(k.tasaEscN2,1)+' %', 'Meta ≤ 20 %', est(k.tasaEscN2<=20)) +
+    card('Utilización ρ', fmt(k.rho,2), `${fmt(k.demandaDia,1)} casos/día ÷ ${fmt(k.capacidadDia,1)} de capacidad`, est(k.rho<0.9)) +
+    card('Casos válidos / cerrados', `${k.casosValidos} / ${k.cerrados}`, `${k.invalidos} inválidos · ${k.duplicados} duplicados`) +
+    card('Abiertos al final', k.abiertosFinal, `Tiempo medio general ${fmt(k.tMedio,1)} h · P80 ${fmt(k.tP80,1)} h`) +
+    card('Cierres rechazados sin evidencia', k.rechazosCierre, 'Volvieron a la cola') +
+    card('Activaciones de refuerzo', k.activacionesRefuerzo, k.parametros.refuerzo.activo ? 'Regla activa' : 'Regla desactivada');
+  scatter($('#gSerie'), [{pts:k.serie.map(s=>({x:s.t/24,y:s.abiertos})),c:'#0f5c5a',line:true,name:'Casos abiertos'},{pts:k.serie.map(s=>({x:s.t/24,y:s.vencidos})),c:'#b42318',line:true,name:'Vencidos (> 48 h)'}],
+    {xl:'Día de simulación', yl:'Casos', xd:0, xmin:0, xmax:k.parametros.dias});
+  const e=k.escalamiento; barras($('#gEsc'), [{l:'N0',v:e.N0,c:'#1f7a3a'},{l:'N1',v:e.N1,c:'#c27c0e'},{l:'N2',v:e.N2,c:'#d9480f'},{l:'N3',v:e.N3,c:'#b42318'}]);
+  pintarBandeja(); pintarDispersion();
+}
+$('#run').onclick = ejecutar;
+
+// ---------- Bandeja ----------
+function filasCasos(){
+  const p = ultimo.parametros, H = p.dias*24;
+  return ultimo.casos.map(c=>{ const fin = c.tCierre ?? H; const edad = fin - c.tReg; return {c, estado: c.tCierre!==null?'Cerrado':'Abierto', horas: edad, nivel: M.nivelEscalamiento(edad, p)}; });
+}
+function hh(t){ const d=Math.floor(t/24)+1, h=t%24; return `D${d} ${String(Math.floor(h)).padStart(2,'0')}:${String(Math.floor((h%1)*60)).padStart(2,'0')}`; }
+function pintarBandeja(){
+  const fe=$('#fEst').value, fp=$('#fPri').value, fn=$('#fNiv').value;
+  const f = filasCasos().filter(r=>(!fe||r.estado===fe)&&(!fp||r.c.prioridad===fp)&&(fn===''||r.nivel===+fn));
+  $('#cuenta').textContent = `${f.length} casos (se muestran hasta 300)`;
+  const nb = n => `<span class="badge ${['b-ok','b-warn','b-bad','b-bad'][n]}">N${n}</span>`;
+  $('#tCasos').innerHTML = '<tr><th>ID</th><th>Registro</th><th class="num">V</th><th class="num">P</th><th class="num">R</th><th class="num">IP</th><th>Prioridad</th><th>Estado</th><th class="num">Horas</th><th>SLA</th><th>Nivel</th><th class="num">Rechazos</th></tr>' +
+    f.slice(0,300).map(r=>`<tr><td>${r.c.id}</td><td>${hh(r.c.tReg)}</td><td class="num">${r.c.V}</td><td class="num">${r.c.P}</td><td class="num">${r.c.R}</td><td class="num">${fmt(r.c.ip,1)}</td><td class="p-${r.c.prioridad}">${r.c.prioridad}</td><td>${r.estado}</td><td class="num">${fmt(r.horas,1)}</td><td>${r.horas<=ultimo.parametros.sla?'<span class="badge b-ok">En plazo</span>':'<span class="badge b-bad">Vencido</span>'}</td><td>${nb(r.nivel)}</td><td class="num">${r.c.rechazos}</td></tr>`).join('');
+}
+['#fEst','#fPri','#fNiv'].forEach(s=>$(s).onchange=pintarBandeja);
+$('#csvCasos').onclick=()=>csv('casos_simulacion.csv',[['id','registro','V','P','R','IP','prioridad','estado','horas','nivel','rechazos']].concat(filasCasos().map(r=>[r.c.id,hh(r.c.tReg),r.c.V,r.c.P,r.c.R,r.c.ip,r.c.prioridad,r.estado,r.horas.toFixed(2),'N'+r.nivel,r.c.rechazos])));
+
+// ---------- Dispersión ----------
+function pintarDispersion(){
+  const cer = ultimo.casos.filter(c=>c.tCierre!==null);
+  const col={Alta:'#b42318',Media:'#c27c0e',Baja:'#2f6f9f'};
+  // separación horizontal leve (jitter determinista) para ver puntos superpuestos
+  scatter($('#gDisp'), ['Alta','Media','Baja'].map(p=>({name:p,c:col[p],pts:cer.filter(c=>c.prioridad===p).map((c,i)=>({x:c.ip+((i%7)-3)*0.012,y:c.tCierre-c.tReg}))})),
+    {xl:'Índice de prioridad IP', yl:'Horas de atención', xmin:1, xmax:5, hlines:[{y:48,c:'#b42318',t:'SLA 48 h'},{y:24,c:'#0f5c5a',t:'Meta alta 24 h'}], vlines:[{x:2.5,c:'#8a9694',t:'2,5'},{x:3.5,c:'#8a9694',t:'3,5'}], w:900, h:380});
+}
+
+// ---------- Matriz de escenarios ----------
+const ESC = [
+  {id:'E1',n:'Operación promedio',d:'40 rep/día · 3 cuadrillas',o:{}},
+  {id:'E2',n:'Pico sin control',d:'120 rep/día en días 5–7 · 3 cuadrillas',o:{diasPico:[5,6,7]}},
+  {id:'E3',n:'Capacidad reducida',d:'40 rep/día · 2 cuadrillas',o:{cuadrillas:2}},
+  {id:'E4',n:'Pico + refuerzo (+1)',d:'E2 + regla automática, 1 cuadrilla extra',o:{diasPico:[5,6,7],refuerzo:{activo:true,cuadrillasExtra:1}}},
+  {id:'E5',n:'Pico + refuerzo (+2)',d:'E2 + regla automática, 2 cuadrillas extra',o:{diasPico:[5,6,7],refuerzo:{activo:true,cuadrillasExtra:2}}}
+];
+$('#runMatriz').onclick=()=>{
+  matrizDatos = ESC.map(e=>({e, k:M.simular(e.o), c:M.modeloConceptual(e.o)}));
+  let h='<div class="scroll"><table><tr><th>Escenario</th><th>Entrada</th><th class="num">Casos válidos</th><th class="num">ρ obs.</th><th class="num">SLA esperado (modelo)</th><th class="num">SLA obtenido</th><th class="num">Desvío (pp)</th><th class="num">Backlog esperado</th><th class="num">Backlog obtenido</th><th class="num">Desvío</th><th class="num">t̄ alta (h)</th><th class="num">Vencidos %</th><th>KPI SLA</th><th>KPI alta</th></tr>';
+  matrizDatos.forEach(({e,k,c})=>{
+    const slaEsp = c.slaEsperado===null ? null : c.slaEsperado;
+    const dsla = slaEsp===null?null:k.kpiSLA-slaEsp;
+    const dbl = c.backlogFinal>0 ? (k.abiertosFinal-c.backlogFinal)/c.backlogFinal*100 : null;
+    h+=`<tr><td><b>${e.id}</b> ${e.n}</td><td>${e.d}</td><td class="num">${k.casosValidos}</td><td class="num">${fmt(k.rho,2)}</td><td class="num">${slaEsp===null?'&lt; 80 (ρ&gt;1)':fmt(slaEsp,0)+' %'}</td><td class="num">${fmt(k.kpiSLA,1)} %</td><td class="num">${dsla===null?'—':fmt(dsla,1)}</td><td class="num">${fmt(c.backlogFinal,1)}</td><td class="num">${k.abiertosFinal}</td><td class="num">${dbl===null?('+'+(k.abiertosFinal-c.backlogFinal)+' casos'):fmt(dbl,1)+' %'}</td><td class="num">${fmt(k.tMedioAlta,1)}</td><td class="num">${fmt(k.tasaEscN2,1)}</td><td>${est(k.kpiSLA>=80)}</td><td>${est(k.tMedioAlta<=24)}</td></tr>`;
+  });
+  $('#matriz').innerHTML = h+'</table></div><p class="mut">Backlog esperado: modelo determinista sin variabilidad (Etapa 3); en E4 y E5 incluye la capacidad de refuerzo C′ = (n+extra)·h/t̄s desde el segundo día de pico. El desvío positivo indica que el sistema real (con llegadas aleatorias, jornada limitada y reprocesos) acumula más casos que lo previsto por el balance de flujo.</p>';
+};
+$('#csvMatriz').onclick=()=>{ if(!matrizDatos) $('#runMatriz').click(); csv('matriz_escenarios.csv',[['escenario','entrada','casos_validos','rho','sla_obtenido_%','backlog_esperado','backlog_obtenido','t_medio_alta_h','vencidos_%','activaciones_refuerzo']].concat(matrizDatos.map(({e,k,c})=>[e.id+' '+e.n,e.d,k.casosValidos,k.rho,k.kpiSLA,c.backlogFinal,k.abiertosFinal,k.tMedioAlta,k.tasaEscN2,k.activacionesRefuerzo]))); };
+
+$('#runRep').onclick=()=>{
+  const st=a=>{const m=a.reduce((x,y)=>x+y,0)/a.length; const sd=Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/(a.length-1)); return {m,sd,min:Math.min(...a),max:Math.max(...a)};};
+  let h='<table><tr><th>Escenario</th><th>Indicador</th><th class="num">Media</th><th class="num">Desv. estándar</th><th class="num">Mínimo</th><th class="num">Máximo</th></tr>';
+  ['E1','E2'].forEach(id=>{ const o=ESC.find(e=>e.id===id).o; const R=[]; for(let s=1;s<=10;s++) R.push(M.simular(Object.assign({},o,{semilla:2025+s})));
+    [['Cumplimiento SLA (%)','kpiSLA'],['Tiempo medio (h)','tMedio'],['Tiempo medio alta (h)','tMedioAlta'],['Abiertos al final','abiertosFinal']].forEach(([n,c])=>{const s=st(R.map(r=>r[c])); h+=`<tr><td>${id}</td><td>${n}</td><td class="num">${fmt(s.m,2)}</td><td class="num">${fmt(s.sd,2)}</td><td class="num">${fmt(s.min,2)}</td><td class="num">${fmt(s.max,2)}</td></tr>`;}); });
+  $('#rep').innerHTML=h+'</table>';
+};
+$('#runBar').onclick=()=>{
+  barridoDatos=[]; for(const cu of [2,3,4,5]) for(let d=20;d<=80;d+=5) for(const s of [11,22,33]){const r=M.simular({cuadrillas:cu,reportesDia:d,semilla:s}); barridoDatos.push({cu,d,s,rho:r.rho,sla:r.kpiSLA});}
+  const col={2:'#b42318',3:'#0f5c5a',4:'#c27c0e',5:'#2f6f9f'};
+  scatter($('#gBar'), [2,3,4,5].map(cu=>({name:cu+' cuadrillas',c:col[cu],r:4,op:.75,pts:barridoDatos.filter(b=>b.cu===cu).map(b=>({x:b.rho,y:b.sla}))})),
+    {xl:'Utilización ρ (demanda ÷ capacidad)', yl:'Cumplimiento del SLA (%)', ymin:0, ymax:100, xd:1, hlines:[{y:80,c:'#b42318',t:'Meta 80 %'}], vlines:[{x:1,c:'#8a9694',t:'ρ = 1'}], w:900, h:380});
+};
+$('#csvBar').onclick=()=>{ if(!barridoDatos) $('#runBar').click(); csv('barrido_rho_sla.csv',[['cuadrillas','reportes_dia','semilla','rho','sla_%']].concat(barridoDatos.map(b=>[b.cu,b.d,b.s,b.rho,b.sla]))); };
+
+// ---------- Frontera ----------
+const F = M.pruebasFrontera();
+$('#tFront').innerHTML = `<p><b>${F.filter(t=>t.ok).length} de ${F.length}</b> pruebas superadas.</p><table><tr><th>ID</th><th>Prueba</th><th>Entrada</th><th>Esperado</th><th>Obtenido</th><th>Resultado</th></tr>` +
+  F.map(t=>`<tr><td>${t.id}</td><td>${t.desc}</td><td>${t.entrada}</td><td>${t.esperado}</td><td>${t.obtenido}</td><td>${t.ok?'<span class="badge b-ok">Aprobada</span>':'<span class="badge b-bad">Fallida</span>'}</td></tr>`).join('') + '</table>';
+
+// ---------- Diagrama ----------
+(function(){
+  const box=(x,y,w,h,t,s,f,st)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${f}" stroke="${st}" stroke-width="1.5"/><text x="${x+w/2}" y="${y+h/2-(s?4:-4)}" font-size="12.5" font-weight="600" text-anchor="middle" fill="#1d2a2a">${t}</text>${s?`<text x="${x+w/2}" y="${y+h/2+13}" font-size="10.5" text-anchor="middle" fill="#5b6b6a">${s}</text>`:''}`;
+  const ar=(x1,y1,x2,y2,t)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#5b6b6a" stroke-width="1.5" marker-end="url(#a)"/>${t?`<text x="${(x1+x2)/2}" y="${(y1+y2)/2-6}" font-size="10" text-anchor="middle" fill="#5b6b6a">${t}</text>`:''}`;
+  const N='#f7f9f8', S='#b9c4c2', HN='#e6f1f0', HS='#0f5c5a';
+  let g=`<svg viewBox="0 0 1100 330" width="100%"><defs><marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#5b6b6a"/></marker></defs>`;
+  g+=box(10,40,150,58,'Entrada de reportes','V, P, R, foto, ubicación',N,S)+box(200,40,150,58,'Validación','rangos · duplicados',N,S)+box(390,40,150,58,'Priorización','IP = 0,4V+0,3P+0,3R',N,S)+box(580,40,150,58,'Base geoespacial','historial de puntos',N,S);
+  g+=ar(160,69,200,69)+ar(350,69,390,69)+ar(540,69,580,69);
+  g+=`<rect x="250" y="140" width="840" height="175" rx="10" fill="none" stroke="${HS}" stroke-dasharray="6 4"/><text x="262" y="156" font-size="11.5" font-weight="700" fill="${HS}">MÓDULO PROTOTIPADO · CAPA DE CONTROL INSTITUCIONAL</text>`;
+  g+=box(270,175,170,62,'Cola priorizada','N1+ › prioridad › IP › antigüedad',HN,HS)+box(480,175,170,62,'Asignación a cuadrillas','n equipos · 07:00–17:00',HN,HS)+box(690,175,170,62,'Cierre con evidencia','sin foto/texto → rechazo',HN,HS)+box(900,175,170,62,'KPI y tablero','SLA · t̄ alta · ρ · vencidos',HN,HS);
+  g+=box(480,262,170,44,'Reloj SLA y escalamiento','N1 36 h · N2 >48 h · N3 72 h',HN,HS)+box(690,262,170,44,'Regla de refuerzo','cola ≥ 10 y casos ≥ 24 h',HN,HS);
+  g+=ar(465,98,355,175,'casos con IP')+ar(440,206,480,206)+ar(650,206,690,206)+ar(860,206,900,206);
+  g+=`<polyline points="775,175 775,166 300,166 300,173" fill="none" stroke="#b42318" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#a)"/><text x="615" y="162" font-size="10" fill="#b42318">cierre rechazado → vuelve a la cola</text>`;
+  g+=ar(650,284,690,284)+ar(775,262,580,237,'')+ar(565,262,385,237,'');
+  g+=`<text x="20" y="200" font-size="11" fill="#5b6b6a">Actores:</text><text x="20" y="216" font-size="11" fill="#5b6b6a">· Ciudadano / reciclador</text><text x="20" y="232" font-size="11" fill="#5b6b6a">· Operador de aseo</text><text x="20" y="248" font-size="11" fill="#5b6b6a">· Secretaría / Alcaldía</text><text x="20" y="264" font-size="11" fill="#5b6b6a">· Comité PGIRS / autoridad</text><text x="20" y="280" font-size="11" fill="#5b6b6a">  ambiental</text>`;
+  $('#diag').innerHTML = g+'</svg>';
+})();
+
+ejecutar();
+})();
+</script>
+</body>
+</html>
